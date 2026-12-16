@@ -10,6 +10,7 @@ import {
 } from "./storageManagement.js";
 import { materialValues, browser } from "./constants.js";
 import Toastify from 'toastify-js';
+import { getUsername, areRatingsHidden } from './lichessPage.js';
 
 export function showPerkToast(perkId, message) {
   const gradientMap = {
@@ -255,7 +256,7 @@ const isEndgameSpecialistFulfilled = (game) => {
 };
 
 const isHueFocusFulfilled = () => {
-  const hasNoRatingClass = document.body.classList.contains('no-rating');
+  const hasNoRatingClass = areRatingsHidden();
   if (hasNoRatingClass) {
     const bonus = calculateRandomBonus(1, 2);
     const message = `XP Focus: ${bonus} points`;
@@ -558,14 +559,11 @@ const containsEndgame = (moves) => {
 
 export const calculatePerkBonuses = async (initialIncrementValue, gameType, game) => {
   let bonus = 0;
-  // code that retrieves username.
-  const userTag = document.getElementById('user_tag');
-  if (!userTag) {
+  const userName = getUsername();
+  if (!userName) {
     console.log("User tag not found");
     return 0;
   }
-
-  const userName = userTag.innerText.trim();
 
   const whitePlayer = game.tags.White;                    
   const blackPlayer = game.tags.Black;                    

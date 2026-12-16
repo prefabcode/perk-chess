@@ -14,12 +14,10 @@ npm run build-chrome     # bundle into ./build-chrome (load unpacked here)
 npm run build-moz        # bundle into ./build-firefox
 npm run build            # build BOTH chrome and firefox
 npm run build-prod       # production build (NODE_ENV=production) for both
-npm run lint-moz         # web-ext lint on ./build-firefox (same validator AMO runs on upload)
-npm run run-moz          # launch a fresh Firefox profile with ./build-firefox loaded
-npm run package-moz      # production Firefox build + zip into ./web-ext-artifacts for AMO
+npm run package-moz      # production Firefox build + zip into ./dist for AMO
 ```
 
-There is **no test suite, no code linter, and no watch mode.** (`lint-moz` only validates the packaged Firefox extension.) `npm test` is a stub that exits 1. The build is not incremental — **you must re-run the build after every source change** and then reload the unpacked extension in the browser.
+There is **no test suite, no linter, and no watch mode.** `npm test` is a stub that exits 1. The build is not incremental — **you must re-run the build after every source change** and then reload the unpacked extension in the browser.
 
 To load/test: `chrome://extensions` → enable Developer mode → "Load unpacked" → select `build-chrome` (or `about:debugging` for Firefox / `build-firefox`). The extension only activates on `*://lichess.org/*`.
 
@@ -43,6 +41,7 @@ Entry point is `content.js` → `initialization.js` `init()`. There is no framew
 - `perkConstants.js` — `PERK_METADATA` (the 12 perks, by `id`/`internalName`), the perk-box HTML template, and `PERK_UNLOCK_ORDERS`: a 6-element array (one per specialization, indexed by `selectedUnlockOrder`) mapping perk `id` → unlock `level`. Specializations differ **only** in unlock order, not in perk behavior.
 - `uiUpdates.js` — all DOM injection/rendering: the navbar XP progress bar, its tooltip, the perks selection modal (`perks.html`), board theme (`updateBoardStyle` via `BOARD_LEVEL_MAP`), and hue rotation (`updateHueRotateStyle`). The specialization `<select>` is gated here in `updatePerksUnlockOrder`: it stays hidden (`display: none`) until `prestige >= 1`, so the picker only appears once the player has beaten Perk Chess at least once.
 - `constants.js` — shared constants and the `browser` shim.
+- `lichessPage.js` — the only place that knows lichess's DOM: selectors, class names and the `/game/<id>` URL pattern (`getUsername`, `getPlayerColor`, `getGameIdFromPath`, `getAnalysisBoard`, `areRatingsHidden`, `mountInHeader`, board selector constants). When lichess changes its markup, the fix belongs here; the matching CSS-side hooks sit in the "lichess page hooks" block at the top of `customStyles.css`.
 
 **Modals:** `settings.html` is the extension popup, opened from the toolbar icon via the background script (`background-{chrome,firefox}.js` injects `openSettingsModal()`). `perks.html` is the in-page perk/specialization selection modal, opened by clicking the injected XP progress bar.
 
@@ -59,5 +58,8 @@ Do not add explanatory comments that merely restate what the code does or descri
 - Some perks (Opportunist, Equalizer, Endgame Specialist) are known not to work in lichess variants except Chess960 — see `TIPS` in `constants.js`.
 - Firefox MV2 content scripts resolve relative `fetch` URLs against `moz-extension://`, not the page, so lichess API calls must use absolute `https://lichess.org/...` URLs.
 - Firefox / AMO: never change `browser_specific_settings.gecko.id` (`hue-chess@prefabcode.xyz`). Storage and the AMO listing are tied to it. AMO requires `gecko.data_collection_permissions` on every version, and because the content script is bundled by esbuild, each upload also needs a source zip (`git archive`) with build instructions.
+- Styling is independent of lichess's stylesheets. Colors come from our own `--hue-*` palette at the top of `customStyles.css` (dark by default, overridden under `html.light`, which lichess sets for light mode including "system" theme); never use lichess's `--c-*` variables or its component classes (`.button`, `.flash`, `.dialog-content`, ...). Our modal markup uses `hue-`-prefixed classes so lichess's rules can't match it. The only intentional borrow is `.analyse__clock` on the Preparation timer, so it looks like lichess's clock.
+- lichess loads its dialog CSS lazily, and it styles every `<dialog>` element (e.g. `display: flex`), so `dialog.hue-modal` pins its own `display` for both open and closed states.
+- New lichess DOM lookups must go through `lichessPage.js` and must tolerate the element being missing: return null/false and let the caller skip that feature rather than throw. A throw inside a `chrome.storage` callback leaves its Promise pending forever, which is why `updateProgressBar` always resolves.
 - `perk-style-tester.html` is a standalone scratch page for previewing perk toast styles; not part of the extension bundle.
 ```

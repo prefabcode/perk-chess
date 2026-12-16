@@ -21,29 +21,25 @@ import {
   updateProgressBar
 } from "./uiUpdates.js";
 import * as pgnParser from '@mliebelt/pgn-parser';
+import {
+  getUsername,
+  getPlayerColor,
+  getGameIdFromPath,
+  getAnalysisBoard
+} from "./lichessPage.js";
 
 export const getUserColor = () => {
   console.log("Attempting to get user color...");
-  const userTag = document.getElementById('user_tag');
-  if (!userTag) {
+  const userName = getUsername();
+  if (!userName) {
     console.log("User tag not found");
     return null;
   }
-
-  const userName = userTag.innerText.trim();
   console.log(`Username found: ${userName}`);
 
-  const playerContainers = document.querySelectorAll('.game__meta__players .player');
-  for (const player of playerContainers) {
-    const anchor = player.querySelector('a');
-    if (anchor && anchor.href.includes(userName)) {
-      const color = player.classList.contains('black') ? 'black' : 'white';
-      console.log(`User is playing as: ${color}`);
-      return color;
-    }
-  }
-  console.log("User color not determined");
-  return null;
+  const color = getPlayerColor(userName);
+  console.log(color ? `User is playing as: ${color}` : "User color not determined");
+  return color;
 };
 
 export const checkForWinOrLoss = (userColor, game) => {
@@ -211,19 +207,15 @@ export const fetchGameStream = async (playingId, userColor) => {
   }
 };
 
-const getGameIdFromPath = () =>
-  window.location.pathname.match(/^\/game\/([a-zA-Z0-9]{8})/)?.[1] ?? null;
-
 export const isPlayingGame = () => {
   return new Promise((resolve, reject) => {
-    const userTag = document.getElementById('user_tag');
-    if (!userTag) {
+    const userName = getUsername();
+    if (!userName) {
       console.log("User tag not found");
       resolve(false);
       return;
     }
 
-    const userName = userTag.innerText.trim();
     const apiUrl = `https://lichess.org/api/users/status?ids=${userName}&withGameIds=true`;
 
     fetch(apiUrl)
@@ -282,7 +274,7 @@ export const checkUrlAndStartMonitoring = async () => {
   }
   if (activePerks.includes('preparation')) {
     const isPreparationMet = await getPreparationStatus();
-    if (document.querySelector('.analyse__board.main-board') && !isPreparationMet) {
+    if (getAnalysisBoard() && !isPreparationMet) {
       console.log('Preparation perk selected and analysis board detected, starting timer');
       startAnalysisTimer(PREPARATION_TIME);
     }
