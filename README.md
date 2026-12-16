@@ -59,6 +59,22 @@ There are seven different specializations to choose from, and they are:
 6. Click on "Load unpacked" and select the `build-chrome` directory you generated in step 3. 
 7. Navigate to lichess.org, if installed you should see a welcome dialog that explains how Perk Chess works!
 
+## Installation For Firefox
+
+Requires Firefox 140 or newer.
+
+1. Clone or download this repository.
+2. Run `npm install` to install project dependencies.
+3. Run `npm run build-moz` to bundle extension assets into a folder called `build-firefox` (re-run this after every change).
+4. Navigate to `about:debugging` in Firefox and click "This Firefox".
+5. Click "Load Temporary Add-on..." and select `build-firefox/manifest.json`. Temporary add-ons are removed when Firefox restarts, so repeat this step after restarting.
+6. Navigate to lichess.org, if installed you should see a welcome dialog that explains how Perk Chess works!
+
+Alternatively, `npm run run-moz` launches a separate Firefox profile with the extension already loaded (you will need to sign in to lichess in that window). Other Firefox scripts:
+
+- `npm run lint-moz`: runs the same validator addons.mozilla.org runs on upload.
+- `npm run package-moz`: makes a production build and zips it into `web-ext-artifacts/` for uploading to addons.mozilla.org.
+
 ## Usage
 
 1. Once installed, navigate to Lichess. You will want to open the Perk selection menu, which will allow you to select your specialization and perks. You can open the perk selection menu by clicking on the **XP Progress Bar** in the top right corner of your lichess navigation bar (right next to where your Lichess username is).  

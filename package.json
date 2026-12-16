@@ -8,6 +8,9 @@
     "build-chrome": "node build.js chrome",
     "build-moz": "node build.js firefox",
     "build-prod": "NODE_ENV=production node build.js",
+    "lint-moz": "web-ext lint --source-dir build-firefox",
+    "run-moz": "web-ext run --source-dir build-firefox --start-url https://lichess.org",
+    "package-moz": "NODE_ENV=production node build.js firefox && web-ext build --source-dir build-firefox --artifacts-dir web-ext-artifacts --overwrite-dest",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
@@ -18,5 +21,8 @@
     "esbuild": "0.23.0",
     "tippy.js": "^6.3.7",
     "toastify-js": "^1.12.0"
+  },
+  "devDependencies": {
+    "web-ext": "^10.10.0"
   }
 }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Hue Chess / "Perk Chess" is a **purely cosmetic browser extension for lichess.org** that overlays RPG-style gamification: winning games earns XP, XP shifts the board color (hue) and fills a level progress bar, levels swap the board theme, and leveling up unlocks "perks" that grant bonus XP for meeting in-game challenges. It does not touch gameplay — no analysis, hints, or move suggestions. Manifest V3, supports both Chrome and Firefox from one source.
+Hue Chess / "Perk Chess" is a **purely cosmetic browser extension for lichess.org** that overlays RPG-style gamification: winning games earns XP, XP shifts the board color (hue) and fills a level progress bar, levels swap the board theme, and leveling up unlocks "perks" that grant bonus XP for meeting in-game challenges. It does not touch gameplay — no analysis, hints, or move suggestions. Supports both Chrome and Firefox from one source: Chrome uses Manifest V3 (`chrome-manifest.json`), Firefox uses Manifest V2 (`moz-manifest.json`).
 
 ## Commands
 
@@ -14,9 +14,12 @@ npm run build-chrome     # bundle into ./build-chrome (load unpacked here)
 npm run build-moz        # bundle into ./build-firefox
 npm run build            # build BOTH chrome and firefox
 npm run build-prod       # production build (NODE_ENV=production) for both
+npm run lint-moz         # web-ext lint on ./build-firefox (same validator AMO runs on upload)
+npm run run-moz          # launch a fresh Firefox profile with ./build-firefox loaded
+npm run package-moz      # production Firefox build + zip into ./web-ext-artifacts for AMO
 ```
 
-There is **no test suite, no linter, and no watch mode.** `npm test` is a stub that exits 1. The build is not incremental — **you must re-run the build after every source change** and then reload the unpacked extension in the browser.
+There is **no test suite, no code linter, and no watch mode.** (`lint-moz` only validates the packaged Firefox extension.) `npm test` is a stub that exits 1. The build is not incremental — **you must re-run the build after every source change** and then reload the unpacked extension in the browser.
 
 To load/test: `chrome://extensions` → enable Developer mode → "Load unpacked" → select `build-chrome` (or `about:debugging` for Firefox / `build-firefox`). The extension only activates on `*://lichess.org/*`.
 
@@ -54,5 +57,7 @@ Do not add explanatory comments that merely restate what the code does or descri
 - The 1s `setInterval` URL poll in `init()` is how SPA navigation is handled; new pages that need monitoring hook in through `checkUrlAndStartMonitoring`.
 - Specializations are a new-game+ reward unlocked by reaching `prestige >= 1`. The gate is purely a UI visibility toggle — `selectedUnlockOrder` is never reset (not by `versionCheck`, `resetProgress`, or the prestige flow), so a player's chosen specialization persists across updates and prestige resets. New installs default to `0` (Strategist).
 - Some perks (Opportunist, Equalizer, Endgame Specialist) are known not to work in lichess variants except Chess960 — see `TIPS` in `constants.js`.
+- Firefox MV2 content scripts resolve relative `fetch` URLs against `moz-extension://`, not the page, so lichess API calls must use absolute `https://lichess.org/...` URLs.
+- Firefox / AMO: never change `browser_specific_settings.gecko.id` (`hue-chess@prefabcode.xyz`). Storage and the AMO listing are tied to it. AMO requires `gecko.data_collection_permissions` on every version, and because the content script is bundled by esbuild, each upload also needs a source zip (`git archive`) with build instructions.
 - `perk-style-tester.html` is a standalone scratch page for previewing perk toast styles; not part of the extension bundle.
 ```
