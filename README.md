@@ -1,5 +1,10 @@
 # Perk Chess
 
+<p>
+  <a href="https://chromewebstore.google.com/detail/perk-chess/kmnkcpafhmjilgloidlakeihdcanllib"><img src=".github/assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+  <a href="https://addons.mozilla.org/firefox/addon/perk-chess/"><img src=".github/assets/firefox-addon-badge.svg" alt="Get the add-on for Firefox" height="58"></a>
+</p>
+
 ## ELO as a system for motivating people to play more Chess. 
 
 The ELO system is a method for calculating player strength and is used as a matchmaking mechanism to pair players of equal strength together. In the chess world, ELO is a highly coveted and important metric. A simple search on YouTube for the term "chess" at any given time will yield at least a few results associated with ELO. When you sign up for an account on popular chess websites like chess.com and lichess.org, this number is automatically added next to your name and visible as you navigate across the site and play chess games online. As a chess player, you are conditioned to care about this number. After all, this number is associated with how well you play chess, so it is ought to be very important.  
