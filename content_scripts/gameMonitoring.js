@@ -85,125 +85,168 @@ export const fetchParsedGame = async () => {
   }
 };
 
+const STREAM_RETRY_DELAY_MS = 3000;
+const STREAM_MAX_RETRY_DELAY_MS = 60000;
+// lichess asks API clients to wait a full minute after a 429.
+const STREAM_RATE_LIMIT_DELAY_MS = 60000;
+
+let activeStream = null;
+
+export const stopGameStream = () => {
+  activeStream?.controller.abort();
+  activeStream = null;
+};
+
+const waitUnlessAborted = (ms, signal) => new Promise((resolve) => {
+  const onAbort = () => {
+    clearTimeout(timer);
+    resolve();
+  };
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', onAbort);
+    resolve();
+  }, ms);
+  signal.addEventListener('abort', onAbort, { once: true });
+});
+
+const isGameFinishedEvent = (data) => Boolean(data?.statusName) && data.statusName !== 'started';
+
+const handleStreamEvent = async (data, userColor) => {
+  if (data.statusName === 'started') {
+    const user1 = data.players.white.userId;
+    const user2 = data.players.black.userId;
+
+    await setHasPlayedBefore(false);
+
+    const crosstableResponse = await fetch(`https://lichess.org/api/crosstable/${user1}/${user2}`);
+    const crosstableData = await crosstableResponse.json();
+    if (crosstableData.nbGames > 0) {
+      await setHasPlayedBefore(true);
+    }
+  }
+
+  if (isGameFinishedEvent(data)) {
+    console.log('The game has finished.', data);
+    const game = await fetchParsedGame();
+    if (game) {
+      const result = checkForWinOrLoss(userColor, game);
+      const activePerks = await getActivePerks();
+      if (result.win) {
+        const winningStreak = await getWinningStreak();
+        await setWinningStreak(winningStreak + 1);
+
+        if (activePerks.includes('gladiator')) {
+          const gladiatorLossBuffer = await getGladiatorLossBuffer();
+          await setGladiatorLossBuffer(gladiatorLossBuffer + 1);
+        }
+        await incrementHue(game);
+      } else if (result.loss) {
+        setWinningStreak(0);
+        if (activePerks.includes('gladiator')) {
+          const gladiatorLossBuffer = await getGladiatorLossBuffer();
+          if (gladiatorLossBuffer > 0) {
+            await setGladiatorLossBuffer(gladiatorLossBuffer - 1);
+            await updateProgressBar();
+          } else {
+            await resetGladiatorLossBuffer();
+            await applyGladiatorPenalty();
+            await setAllowGladiatorPerkRemoval(true);
+            await updateActivePerks('gladiator', false);
+          }
+        }
+        if (activePerks.includes('preparation')) {
+          await setPreparationStatus(false);
+        }
+      }
+      await setPlayingId(null);
+      updateProgressBar();
+    }
+  }
+};
+
+const readUntilGameFinished = async (response, userColor) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let ndjsonBuffer = '';
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return false;
+    }
+
+    ndjsonBuffer += decoder.decode(value, { stream: true });
+    const lines = ndjsonBuffer.split('\n');
+    ndjsonBuffer = lines.pop();
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+
+      let data = null;
+      try {
+        data = JSON.parse(line);
+        console.log(`[${new Date().toISOString()}] Received data:`, data);
+        await handleStreamEvent(data, userColor);
+      } catch (error) {
+        console.error('Error parsing NDJSON line:', error);
+      }
+
+      if (isGameFinishedEvent(data)) {
+        reader.cancel();
+        return true;
+      }
+    }
+  }
+};
+
 export const fetchGameStream = async (playingId, userColor) => {
-  const connectToStream = async () => {
-    const streamId = Math.random().toString(36).substring(2, 12);
-    const apiUrl = `https://lichess.org/api/stream/games/${streamId}`;
+  if (activeStream?.playingId === playingId) {
+    console.log('FetchGameStream: already watching this game');
+    return;
+  }
+  stopGameStream();
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  activeStream = { playingId, controller };
+
+  let retryDelay = STREAM_RETRY_DELAY_MS;
+  while (!signal.aborted) {
+    let delay = retryDelay;
     try {
-      const response = await fetch(apiUrl, {
+      const streamId = Math.random().toString(36).substring(2, 12);
+      const response = await fetch(`https://lichess.org/api/stream/games/${streamId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'text/plain'
         },
-        body: playingId
+        body: playingId,
+        signal
       });
 
-      if (!response.ok) {
+      if (response.status === 429) {
+        console.log('FetchGameStream: rate limited by lichess');
+        delay = STREAM_RATE_LIMIT_DELAY_MS;
+      } else if (!response.ok) {
         throw new Error(`API request failed with status ${response.status}`);
+      } else {
+        retryDelay = STREAM_RETRY_DELAY_MS;
+        delay = retryDelay;
+        if (await readUntilGameFinished(response, userColor)) break;
+        console.log('FetchGameStream: stream ended before the game finished');
       }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let ndjsonBuffer = '';
-
-      const read = async () => {
-        try {
-          const { done, value } = await reader.read();
-          if (done) {
-            console.log('Stream ended.'); 
-            return;
-          }
-
-          ndjsonBuffer += decoder.decode(value, { stream: true });
-          let lines = ndjsonBuffer.split('\n');
-          ndjsonBuffer = lines.pop(); // Keep the last incomplete line in the buffer
-
-          for (const line of lines) {
-            if (line.trim()) {
-              try {
-                const data = JSON.parse(line);
-                console.log(`[${new Date().toISOString()}] Received data:`, data);
-
-                // Check if the game has started
-                if (data.statusName === 'started') {
-                  const user1 = data.players.white.userId;
-                  const user2 = data.players.black.userId;
-
-                  // Reset the global variable
-                  await setHasPlayedBefore(false);
-
-                  // Fetch the crosstable data
-                  const crosstableResponse = await fetch(`https://lichess.org/api/crosstable/${user1}/${user2}`);
-                  const crosstableData = await crosstableResponse.json();
-                  if (crosstableData.nbGames > 0) {
-                    await setHasPlayedBefore(true);
-                  }
-                }
-
-                // Handle the data (e.g., check if the game has finished)
-                if (data.statusName && data.statusName !== 'started') {
-                  console.log('The game has finished.', data);
-                  const game = await fetchParsedGame();
-                  if (game) {
-                    const result = checkForWinOrLoss(userColor, game);
-                    const activePerks = await getActivePerks();
-                    if (result.win) {
-                      const winningStreak = await getWinningStreak();
-                      await setWinningStreak(winningStreak + 1);
-                      
-                      if (activePerks.includes('gladiator')) {
-                        const gladiatorLossBuffer = await getGladiatorLossBuffer();
-                        await setGladiatorLossBuffer(gladiatorLossBuffer + 1);
-                      }
-                      await incrementHue(game);
-                    } else if (result.loss) {
-                      setWinningStreak(0);
-                      if (activePerks.includes('gladiator')) {
-                        const gladiatorLossBuffer = await getGladiatorLossBuffer();
-                        if (gladiatorLossBuffer > 0) {
-                          await setGladiatorLossBuffer(gladiatorLossBuffer - 1);
-                          await updateProgressBar();
-                        } else {
-                          await resetGladiatorLossBuffer();
-                          await applyGladiatorPenalty();
-                          await setAllowGladiatorPerkRemoval(true);
-                          await updateActivePerks('gladiator', false);
-                        }
-                      }
-                      if (activePerks.includes('preparation')) {
-                        await setPreparationStatus(false);
-                      }
-                    }
-                    await setPlayingId(null);
-                    updateProgressBar();
-                    reader.cancel();
-                  }
-                }
-              } catch (error) {
-                console.error('Error parsing NDJSON line:', error);
-              }
-            }
-          }
-
-          read(); // Continue reading
-        } catch (error) {
-          console.error('Error reading stream:', error);
-          await reconnectToStream();
-        }
-      };
-
-      read();
-
     } catch (error) {
-      console.error("Error fetching game stream from Lichess API:", error);
-      await reconnectToStream();
+      if (signal.aborted) break;
+      console.error("Error with game stream from Lichess API:", error);
     }
+
+    console.log(`FetchGameStream: reconnecting in ${delay / 1000}s...`);
+    await waitUnlessAborted(delay, signal);
+    retryDelay = Math.min(retryDelay * 2, STREAM_MAX_RETRY_DELAY_MS);
   }
 
-  await connectToStream();
-  const reconnectToStream = async () => {
-    console.log('FetchGameStream: reconnecting to game stream...');
-    setTimeout(() => connectToStream(), 3000);
+  if (activeStream?.controller === controller) {
+    activeStream = null;
   }
 };
 

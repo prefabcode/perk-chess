@@ -3,7 +3,7 @@ import {
   updateHueRotateStyle,
   updateBoardStyle
 } from './uiUpdates.js';
-import { checkUrlAndStartMonitoring } from './gameMonitoring.js';
+import { checkUrlAndStartMonitoring, stopGameStream } from './gameMonitoring.js';
 import {
   browser, 
   CURRENT_VERSION 
@@ -84,6 +84,14 @@ export const init = async () => {
   updateHueRotateStyle(currentHue);
   
   await updateProgressBar();
+
+  // An open game stream holds one of lichess's per-IP stream slots until the connection closes.
+  window.addEventListener('pagehide', stopGameStream);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      checkUrlAndStartMonitoring();
+    }
+  });
 
   await checkUrlAndStartMonitoring();
   let currentUrl = window.location.href;
