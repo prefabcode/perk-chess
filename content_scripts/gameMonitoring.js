@@ -192,7 +192,6 @@ const readUntilGameFinished = async (response, userColor) => {
       }
 
       if (isGameFinishedEvent(data)) {
-        reader.cancel();
         return true;
       }
     }
@@ -245,6 +244,8 @@ export const fetchGameStream = async (playingId, userColor) => {
     retryDelay = Math.min(retryDelay * 2, STREAM_MAX_RETRY_DELAY_MS);
   }
 
+  // reader.cancel() alone can leave the connection open in Firefox, still holding one of lichess's per-IP stream slots.
+  controller.abort();
   if (activeStream?.controller === controller) {
     activeStream = null;
   }
