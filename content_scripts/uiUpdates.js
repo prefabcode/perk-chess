@@ -23,6 +23,13 @@ import { PREPARATION_TIME, TIPS, MAX_PERKS, browser, BOARD_LEVEL_MAP } from './c
 import tippy from 'tippy.js';
 import { PERK_MARKUP_TEMPLATE, PERK_METADATA, PERK_UNLOCK_ORDERS, RANDOMIZER_INDEX } from './perkConstants.js';
 import { generateRandomUnlockOrder } from './utils.js';
+import {
+  BOARD_SELECTOR,
+  BOARD_2D_SELECTOR,
+  ANALYSIS_CLOCK_CLASS,
+  getAnalysisBoard,
+  mountInHeader
+} from './lichessPage.js';
 
 const showRandomTip = () => {
   const tipMessage = document.getElementById('tips-message');
@@ -33,64 +40,70 @@ const showRandomTip = () => {
 export const updateProgressBar = () => {
   return new Promise((resolve) => {
     browser.storage.local.get(['completedBoards', 'currentHue'], async (result) => {
-      const level = (result.completedBoards !== null ? result.completedBoards : 0) + 1;
-      const progress = result.currentHue || 0;
+      // A throw inside this callback would leave the promise pending forever and
+      // stall every caller (init, incrementHue), so always resolve.
+      try {
+        const level = (result.completedBoards !== null ? result.completedBoards : 0) + 1;
+        const progress = result.currentHue || 0;
 
-      let progressBar = document.getElementById('hue-progress-bar');
-      if (!progressBar) {
-        // Create progress bar
-        progressBar = document.createElement('div');
-        progressBar.id = 'hue-progress-bar';
-        progressBar.style.display = 'flex';
-        progressBar.style.alignItems = 'center';
-        progressBar.style.marginLeft = 'auto';
-        progressBar.style.marginRight = '10px';
+        let progressBar = document.getElementById('hue-progress-bar');
+        if (!progressBar) {
+          progressBar = document.createElement('div');
+          progressBar.id = 'hue-progress-bar';
+          progressBar.style.display = 'flex';
+          progressBar.style.alignItems = 'center';
+          progressBar.style.marginLeft = 'auto';
+          progressBar.style.marginRight = '10px';
   
-        const progressBarContainer = document.createElement('div');
-        progressBarContainer.id = 'progress-bar-container';
-        progressBarContainer.style.display = 'flex';
-        progressBarContainer.style.alignItems = 'center';
-        progressBarContainer.style.cursor = 'pointer';
+          const progressBarContainer = document.createElement('div');
+          progressBarContainer.id = 'progress-bar-container';
+          progressBarContainer.style.display = 'flex';
+          progressBarContainer.style.alignItems = 'center';
+          progressBarContainer.style.cursor = 'pointer';
   
-        const progressBarOuter = document.createElement('div');
-        progressBarOuter.id = 'progress-bar-outer';
-        progressBarOuter.style.width = '180px';
-        progressBarOuter.style.height = '10px';
-        progressBarOuter.style.borderRadius = '5px';
+          const progressBarOuter = document.createElement('div');
+          progressBarOuter.id = 'progress-bar-outer';
+          progressBarOuter.style.width = '180px';
+          progressBarOuter.style.height = '10px';
+          progressBarOuter.style.borderRadius = '5px';
 
-        const progressFill = document.createElement('div');
-        progressFill.id = 'progress-fill';
-        progressFill.style.height = '100%';
-        progressFill.style.borderRadius = '5px';
-        progressFill.style.width = `${progress}%`;
+          const progressFill = document.createElement('div');
+          progressFill.id = 'progress-fill';
+          progressFill.style.height = '100%';
+          progressFill.style.borderRadius = '5px';
+          progressFill.style.width = `${progress}%`;
   
-        progressBarOuter.appendChild(progressFill);
-        progressBarContainer.appendChild(progressBarOuter);
+          progressBarOuter.appendChild(progressFill);
+          progressBarContainer.appendChild(progressBarOuter);
   
-        const levelText = document.createElement('span');
-        levelText.id = 'level-text';
-        levelText.style.marginLeft = '10px';
-        levelText.style.marginBottom = '1px';
-        levelText.textContent = `Level ${level}`;
+          const levelText = document.createElement('span');
+          levelText.id = 'level-text';
+          levelText.style.marginLeft = '10px';
+          levelText.style.marginBottom = '1px';
+          levelText.textContent = `Level ${level}`;
   
-        progressBarContainer.appendChild(levelText);
-        progressBar.appendChild(progressBarContainer);
-  
-        const header = document.querySelector('header');
-        const siteButtons = header.querySelector('.site-buttons');
-        header.insertBefore(progressBar, siteButtons);
+          progressBarContainer.appendChild(levelText);
+          progressBar.appendChild(progressBarContainer);
+          progressBarContainer.addEventListener('click', openPerksModal);
 
-        progressBarContainer.addEventListener('click', openPerksModal);
+          if (!mountInHeader(progressBar)) {
+            console.log("updateProgressBar: lichess header not found, skipping XP bar");
+            return;
+          }
 
-      } else {
-        const progressFill = progressBar.querySelector('#progress-fill');
-        const levelText = document.getElementById('level-text');
-        progressFill.style.width = `${progress}%`;
-        levelText.textContent = `Level ${level}`;
+        } else {
+          const progressFill = progressBar.querySelector('#progress-fill');
+          const levelText = document.getElementById('level-text');
+          progressFill.style.width = `${progress}%`;
+          levelText.textContent = `Level ${level}`;
+        }
+
+        await paintActivePerks();
+      } catch (error) {
+        console.error("updateProgressBar: failed to update XP bar", error);
+      } finally {
+        resolve();
       }
-
-      await paintActivePerks();
-      resolve();
     });
   });
 };
@@ -328,7 +341,7 @@ const setActivePerkEventHandler = async () => {
       if (perk === 'preparation') {
         await setPreparationStatus(false);
         const timerElement = document.querySelector('#analysis-timer');
-        if (!isActive && document.querySelector('.analyse__board.main-board')) {
+        if (!isActive && getAnalysisBoard()) {
           startAnalysisTimer(PREPARATION_TIME);
         } else if (isActive && timerElement) {
           timerElement.remove();
@@ -569,7 +582,7 @@ export const startAnalysisTimer = async (analysisTimeInSeconds) => {
     return;
   }
 
-  const analysisBoard = document.querySelector('.analyse__board.main-board');
+  const analysisBoard = getAnalysisBoard();
   if (!analysisBoard) {
     console.log('Analysis board not found.');
     return;
@@ -580,7 +593,7 @@ export const startAnalysisTimer = async (analysisTimeInSeconds) => {
 
   timerElement = document.createElement('div');
   timerElement.id = 'analysis-timer';
-  timerElement.className = 'analyse__clock';
+  timerElement.className = ANALYSIS_CLOCK_CLASS;
   timerElement.style.position = 'absolute';
   timerElement.style.top = '-20px';
   timerElement.style.borderTopLeftRadius = '6px';
@@ -632,15 +645,15 @@ const convertHuePointsToDegrees = (huePoints) => {
 export const updateHueRotateStyle = (huePoints) => {
   const degrees = convertHuePointsToDegrees(huePoints);
   
-  addStyle(`cg-board { filter: hue-rotate(${degrees}deg) !important; visibility: visible !important; }`);
+  addStyle(`${BOARD_SELECTOR} { filter: hue-rotate(${degrees}deg) !important; visibility: visible !important; }`);
   
 }
 
 export const updateBoardStyle = (level) => {
   const boardUrl = browser.runtime.getURL(BOARD_LEVEL_MAP[level]);
   
-  addStyle(`body .is2d.is2d cg-board::before { background-image: url(${boardUrl}) !important; }`);
-  addStyle(`cg-board::before { background-image: url(${boardUrl}) !important; }`);
+  addStyle(`${BOARD_2D_SELECTOR}::before { background-image: url(${boardUrl}) !important; }`);
+  addStyle(`${BOARD_SELECTOR}::before { background-image: url(${boardUrl}) !important; }`);
 }
 
 const addStyle = ((styleString) => {

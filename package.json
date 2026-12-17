@@ -1,6 +1,6 @@
 {
   "name": "perk-chess",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "",
   "main": "background.js",
   "scripts": {
@@ -8,6 +8,7 @@
     "build-chrome": "node build.js chrome",
     "build-moz": "node build.js firefox",
     "build-prod": "NODE_ENV=production node build.js",
+    "package-moz": "NODE_ENV=production node build.js firefox && mkdir -p dist && rm -f dist/perk-chess-$npm_package_version-firefox.zip && cd build-firefox && zip -r -X -q ../dist/perk-chess-$npm_package_version-firefox.zip . -x '.*' '*/.*' '*.zip'",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",

@@ -3,7 +3,7 @@ import {
   updateHueRotateStyle,
   updateBoardStyle
 } from './uiUpdates.js';
-import { checkUrlAndStartMonitoring } from './gameMonitoring.js';
+import { checkUrlAndStartMonitoring, stopGameStream } from './gameMonitoring.js';
 import {
   browser, 
   CURRENT_VERSION 
@@ -17,14 +17,14 @@ function createOnboardingModal() {
   
   const content = document.createElement('div');
   content.innerHTML = `
-    <div class="close-button-anchor">
-      <button id="close-hue-onboarding-modal-x" class="close-button" aria-label="Close">
+    <div class="hue-close-anchor">
+      <button id="close-hue-onboarding-modal-x" class="hue-close-button" aria-label="Close">
         <svg class="hue-close-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 5 19 19M19 5 5 19" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
         </svg>
       </button>
     </div>
-    <div class="scrollable dialog-content">
+    <div class="hue-scrollable hue-dialog-content">
       <h2>Welcome to Perk Chess!</h2>
       <p>Perk Chess adds gamification elements to Lichess. With this extension enabled, you'll earn <strong>XP Points</strong> every time you win a game. These points slightly change the color of your chessboard, and are also used to track your progress throughout each level. </p>
       
@@ -37,7 +37,7 @@ function createOnboardingModal() {
       <h3>Get Started</h3>
       <p>To choose your perks, simply click on the <strong>XP Progress Bar</strong> in the top right corner of your navigation bar.</p>
       
-      <button id="close-hue-onboarding-modal" class="button" style="margin-top: 20px;">Get Started!</button>
+      <button id="close-hue-onboarding-modal" class="styled-button" style="margin-top: 20px;">Get Started!</button>
     </div>
   `;
 
@@ -84,6 +84,14 @@ export const init = async () => {
   updateHueRotateStyle(currentHue);
   
   await updateProgressBar();
+
+  // An open game stream holds one of lichess's per-IP stream slots until the connection closes.
+  window.addEventListener('pagehide', stopGameStream);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      checkUrlAndStartMonitoring();
+    }
+  });
 
   await checkUrlAndStartMonitoring();
   let currentUrl = window.location.href;

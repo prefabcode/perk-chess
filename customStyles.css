@@ -1,9 +1,50 @@
+/* lichess page hooks: keep in sync with content_scripts/lichessPage.js */
+
 .sub.board .selector,
 .sub.board .reset,
 .sub.board .list,
 .sub.board .board-hue {
   display: none !important;
 }
+
+cg-board {
+  visibility: hidden;
+}
+
+body.zen #hue-progress-bar {
+  justify-content: center !important;
+}
+
+/* Palette: dark by default, light when lichess marks <html> with .light */
+
+:root {
+  --hue-bg: hsl(37 7% 10%);
+  --hue-bg-raised: hsl(37 5% 14%);
+  --hue-font: hsl(0 0% 73%);
+  --hue-bad: hsl(0 60% 50%);
+  --hue-page-mask: hsl(0 0% 0% / 0.6);
+  --hue-tooltip-bg: hsl(37 10% 8%);
+  --hue-tooltip-font: white;
+  --hue-tooltip-border: hsl(37 12% 16%);
+  --hue-progress-track: hsl(37 5% 22%);
+  --hue-progress-fill: #f7f7f7;
+  --hue-active-perk-icon-filter: none;
+}
+
+html.light {
+  --hue-bg: hsl(0 0% 100%);
+  --hue-bg-raised: hsl(37 12% 96.5%);
+  --hue-font: hsl(0 0% 30%);
+  --hue-page-mask: hsl(0 0% 100% / 0.4);
+  --hue-tooltip-bg: hsl(37 10% 92%);
+  --hue-tooltip-font: black;
+  --hue-tooltip-border: hsl(37 12% 84%);
+  --hue-progress-track: #8c8c8c;
+  --hue-progress-fill: hsl(88 62% 37%);
+  --hue-active-perk-icon-filter: brightness(0);
+}
+
+/* Perks */
 
 .perk-box {
   width: 150px;
@@ -64,7 +105,7 @@
 }
 
 #gambiteer-perk.active {
-  background: linear-gradient(to right, #4a148c, #880e4f); 
+  background: linear-gradient(to right, #4a148c, #880e4f);
 }
 
 #endgame-specialist-perk.active {
@@ -127,25 +168,156 @@
 }
 
 .tippy-box[data-theme~='hue-chess'] {
-  background-color: hsl(37, 10%, 8%);
-  color: white;
-  border: 1px solid hsl(37, 12%, 16%);
+  background-color: var(--hue-tooltip-bg);
+  color: var(--hue-tooltip-font);
+  border: 1px solid var(--hue-tooltip-border);
 }
 
 .tippy-box[data-theme~='hue-chess'] > .tippy-arrow {
-  color: hsl(37, 10%, 8%);
+  color: var(--hue-tooltip-bg);
 }
 
-html.light .tippy-box[data-theme~='hue-chess'] {
-  background-color: hsl(37, 10%, 92%);
-  color: black;
-  border: 1px solid hsl(37, 12%, 84%);
+/* XP progress bar */
+
+#progress-bar-outer {
+  background-color: var(--hue-progress-track);
 }
 
-html.light .tippy-box[data-theme~='hue-chess'] > .tippy-arrow {
-  color: hsl(37, 10%, 92%);
+#progress-fill {
+  background-color: var(--hue-progress-fill);
 }
 
+.active-perk-icon {
+  filter: var(--hue-active-perk-icon-filter);
+}
+
+.active-perk-state {
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+/* Modals */
+
+dialog.hue-modal {
+  position: fixed;
+  top: 50%;
+  max-width: 100%;
+  max-height: 100%;
+  margin-top: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  outline: none;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+  background: var(--hue-bg);
+  box-shadow: 0 14px 28px rgba(0,0,0,.25), 0 10px 10px rgba(0,0,0,.22);
+  z-index: 111;
+}
+
+/* lichess lazily loads CSS that sets `display` on every <dialog>, which would
+   override the browser's hiding of closed dialogs, so pin both states. */
+dialog.hue-modal[open] {
+  display: block;
+}
+
+dialog.hue-modal:not([open]) {
+  display: none;
+}
+
+html:not([dir=rtl]) dialog.hue-modal {
+  left: 50%;
+}
+
+html[dir=rtl] dialog.hue-modal {
+  right: 50%;
+  transform: translate(50%, -50%);
+}
+
+dialog.hue-modal::backdrop {
+  background: var(--hue-page-mask);
+}
+
+dialog.hue-modal > .hue-scrollable {
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+dialog.hue-modal .hue-close-anchor {
+  position: relative;
+  width: 100%;
+  height: 0;
+}
+
+dialog.hue-modal .hue-close-button {
+  position: absolute;
+  top: 4px;
+  z-index: 112;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-around;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: var(--hue-bg);
+  color: var(--hue-font);
+  font-size: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+
+html:not([dir=rtl]) dialog.hue-modal .hue-close-button {
+  right: 4px;
+  transform: translate(18px, -18px);
+}
+
+html[dir=rtl] dialog.hue-modal .hue-close-button {
+  left: 4px;
+  transform: translate(-18px, -18px);
+}
+
+dialog.hue-modal .hue-close-button:not(:focus) {
+  outline: none;
+}
+
+dialog.hue-modal .hue-close-button:hover {
+  box-shadow: 0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.2),0 1px 5px 0 rgba(0,0,0,.12);
+  background: var(--hue-bad);
+  color: #fff;
+}
+
+dialog.hue-modal .hue-close-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+dialog.hue-modal .hue-dialog-content {
+  text-align: center;
+  padding: 2em;
+  color: var(--hue-font);
+}
+
+dialog.hue-modal .styled-button {
+  margin: 5px;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 5px;
+  background: #4a90e2;
+  color: white;
+  font-size: 1em;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+dialog.hue-modal .styled-button:hover {
+  background: #357ab8;
+}
 
 #hue-chess-settings-modal {
   width: 500px;
@@ -153,7 +325,7 @@ html.light .tippy-box[data-theme~='hue-chess'] > .tippy-arrow {
   padding: 20px;
 }
 
-#hue-chess-settings-modal .dialog-content {
+#hue-chess-settings-modal .hue-dialog-content {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -177,37 +349,6 @@ html.light .tippy-box[data-theme~='hue-chess'] > .tippy-arrow {
 #hue-chess-settings-modal .section p {
   margin-bottom: 10px;
   font-size: 0.9em;
-}
-
-#hue-chess-settings-modal .import-export {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-#hue-chess-settings-modal .styled-button {
-  margin: 5px;
-  padding: 10px 15px;
-  border: none;
-  border-radius: 5px;
-  background: #4a90e2;
-  color: white;
-  font-size: 1em;
-  cursor: pointer;
-  transition: background 0.3s;
-}
-
-#hue-chess-settings-modal .styled-button:hover {
-  background: #357ab8;
-}
-
-#hue-chess-settings-modal #import-input {
-  margin-top: 10px;
-  padding: 10px;
-  width: 100%;
-  border: none;
-  border-radius: 5px;
-  font-size: 1em;
 }
 
 #hue-chess-perks-modal {
@@ -243,311 +384,36 @@ html.light .tippy-box[data-theme~='hue-chess'] > .tippy-arrow {
   font-size: 14px;
 }
 
-#hue-chess-perks-modal .flash {
-  margin: 1em 0 2em 0;
-  padding: 1em 2em;
-  background: var(--c-good);
-  border-radius: 3px;
-  text-align: center;
-}
-
-#hue-chess-perks-modal .flash-quiet {
-  background: var(--c-bg-zebra);
-  box-shadow: 0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.2),0 1px 5px 0 rgba(0,0,0,.12);
+#hue-chess-perks-modal .hue-tip {
   display: flex;
   align-items: center;
   gap: 0.75em;
+  margin: 1em 0 2em 0;
+  padding: 1em 2em;
+  border-radius: 3px;
+  background: var(--hue-bg-raised);
+  box-shadow: 0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.2),0 1px 5px 0 rgba(0,0,0,.12);
   text-align: center;
 }
 
-#hue-chess-perks-modal .flash-quiet #tips-message {
+#hue-chess-perks-modal .hue-tip p {
   flex: 1;
-}
-
-#hue-chess-perks-modal .flash-quiet .hue-tip-icon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-
-#hue-chess-perks-modal .flash-quiet::before {
-  display: none;
-}
-
-#hue-chess-perks-modal .flash p {
   margin: 0;
 }
 
-#hue-onboarding-modal, #hue-challenge-completion-modal {
-  width: 600px;
-  z-index: 1000;
-  top: 40%;
-  padding: 20px;
-  text-align: center;
-}
-
-#hue-onboarding-modal h3, #hue-challenge-completion-modal h3 {
-  font-size: 22px;
-  margin-bottom: 7px;
-}
-
-#hue-onboarding-modal h2, #hue-challenge-completion-modal h2 {
-  margin-bottom: 10px;
+#hue-chess-perks-modal .hue-tip .hue-tip-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
 #perks-header, #perk-progress-info  {
   justify-self: center;
 }
 
-cg-board {
-  visibility: hidden;
-}
-
-dialog.hue-modal {
-    box-shadow: 0 14px 28px rgba(0,0,0,.25), 0 10px 10px rgba(0,0,0,.22);
-    border-radius: 6px;
-    position: fixed;
-    max-height: 100%;
-    max-width: 100%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    padding: 0;
-    border: none;
-    outline: none;
-    background: var(--c-bg-high);
-    z-index: 111;
-}
-
 #specialization-container {
   display: block;
   text-align: center;
-}
-
-.active-perk-state {
-  font-size: 0.85em;
-  font-weight: bold;
-}
-
-html.light .active-perk-icon {
-  filter: brightness(0);
-}
-
-#progress-bar-outer {
-  background-color: hsl(37, 5%, 22%);
-}
-
-#progress-fill {
-  background-color: #f7f7f7;
-}
-
-html.light #progress-bar-outer {
-  background-color: #8c8c8c;
-}
-
-html.light #progress-fill {
-  background-color: hsl(88, 62%, 37%);
-}
-
-body.zen #hue-progress-bar {
-  justify-content: center !important;
-}
-
-
-/* Preload Lichess Modal Styles */
-
-/* ============================================================
-   SCOPED TO dialog.hue-modal
-   ============================================================ */
-
-dialog.hue-modal::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    backdrop-filter: blur(6px)
-}
-
-dialog.hue-modal {
-    box-shadow: 0 14px 28px rgba(0,0,0,.25),0 10px 10px rgba(0,0,0,.22)
-}
-
-dialog.hue-modal button.close-button {
-    display: flex;
-    flex-flow: row wrap;
-    align-items: center;
-    justify-content: space-around
-}
-
-dialog.hue-modal .dialog-content.alert,
-dialog.hue-modal .dialog-content.debug {
-    display: flex;
-    flex-flow: column
-}
-
-dialog.hue-modal {
-    border-radius: 6px
-}
-
-body:has(dialog.hue-modal.touch-scroll) {
-    overflow: hidden !important
-}
-
-dialog.hue-modal {
-    position: fixed;
-    max-height: 100%;
-    max-width: 100%;
-    top: 50%
-}
-
-html:not([dir=rtl]) dialog.hue-modal {
-    left: 50%
-}
-
-html[dir=rtl] dialog.hue-modal {
-    right: 50%
-}
-
-dialog.hue-modal {
-    transform: translate(-50%, -50%)
-}
-
-html[dir=rtl] dialog.hue-modal {
-    transform: translate(50%, -50%)
-}
-
-dialog.hue-modal {
-    padding: 0;
-    border: none;
-    outline: none;
-    background: var(--c-bg-high);
-    z-index: 111
-}
-
-dialog.hue-modal:has(.dialog-content.alert) {
-    z-index: 200
-}
-
-dialog.hue-modal::backdrop {
-    background: var(--c-page-mask)
-}
-
-dialog.hue-modal > div.scrollable {
-    max-height: calc(var(---viewport-height) - 16px);
-    overflow-x: clip;
-    overflow-y: auto
-}
-
-dialog.hue-modal div.close-button-anchor {
-    position: relative;
-    width: 100%;
-    height: 0
-}
-
-dialog.hue-modal button.close-button {
-    position: absolute;
-    top: 4px
-}
-
-html:not([dir=rtl]) dialog.hue-modal button.close-button {
-    right: 4px
-}
-
-html[dir=rtl] dialog.hue-modal button.close-button {
-    left: 4px
-}
-
-dialog.hue-modal button.close-button {
-    width: 40px;
-    height: 40px;
-    z-index: 112;
-    background: var(--c-bg-high);
-    color: var(--c-font);
-    border-radius: 6px;
-    border: 1px solid var(--c-border);
-    font-size: 20px;
-    text-align: center;
-    cursor: pointer
-}
-
-dialog.hue-modal button.close-button:not(:focus) {
-    outline: none
-}
-
-dialog.hue-modal:not(.touch-scroll) {
-    margin-top: 16px;
-    overflow: visible
-}
-
-dialog.hue-modal:not(.touch-scroll) button.close-button {
-    transform: translate(18px, -18px)
-}
-
-html[dir=rtl] dialog.hue-modal:not(.touch-scroll) button.close-button {
-    transform: translate(-18px, -18px)
-}
-
-dialog.hue-modal:not(.touch-scroll) button.close-button {
-    width: 32px;
-    height: 32px;
-    font-size: 16px;
-    border-radius: 50%;
-    border: none
-}
-
-dialog.hue-modal:not(.touch-scroll) button.close-button:hover {
-    box-shadow: 0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.2),0 1px 5px 0 rgba(0,0,0,.12);
-    background: var(--c-bad);
-    color: #fff
-}
-
-dialog.hue-modal button.close-button .hue-close-icon {
-    display: block;
-    width: 14px;
-    height: 14px;
-    pointer-events: none;
-}
-
-dialog.hue-modal .dialog-content {
-    text-align: center;
-    padding: 2em;
-    color: var(--c-font)
-}
-
-dialog.hue-modal .dialog-content.alert,
-dialog.hue-modal .dialog-content.debug {
-    gap: 2em;
-    width: unset;
-    height: unset;
-    border-radius: 6px;
-    border: 3px solid var(--c-primary)
-}
-
-dialog.hue-modal .dialog-content.alert {
-    width: 480px;
-    max-width: 100%;
-    font-size: 16px
-}
-
-dialog.hue-modal .dialog-content.alert span {
-    display: flex;
-    gap: 2em;
-    justify-content: end
-}
-
-dialog.hue-modal.touch-scroll .dialog-content.alert span {
-    justify-content: space-around
-}
-
-dialog.hue-modal .dialog-content.alert input {
-    align-self: center;
-    width: min(40ch,90%)
-}
-
-dialog.hue-modal .dialog-content.alert .invalid {
-    background-color: var(--m-bad_bg--mix-30)
 }
 
 #reroll-perks-btn {
@@ -563,4 +429,21 @@ dialog.hue-modal .dialog-content.alert .invalid {
 
 #reroll-perks-btn:hover {
   transform: scale(1.15);
+}
+
+#hue-onboarding-modal {
+  width: 600px;
+  z-index: 1000;
+  top: 40%;
+  padding: 20px;
+  text-align: center;
+}
+
+#hue-onboarding-modal h3 {
+  font-size: 22px;
+  margin-bottom: 7px;
+}
+
+#hue-onboarding-modal h2 {
+  margin-bottom: 10px;
 }
