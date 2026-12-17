@@ -34,7 +34,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "hue-chess@prefabcode.xyz",
+      "id": "perk-chess@prefabcode.xyz",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["none"]
